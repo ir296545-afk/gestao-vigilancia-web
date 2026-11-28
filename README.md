@@ -12,8 +12,8 @@ O sistema foi desenvolvido utilizando a stack MERN, composta por MongoDB, Expres
 
 ## 2. Integrantes
 
-- José Ivan Luz Ramos
-- Pedro Rhuan de Oliveira Sales
+- José Ivan Luz Ramos. Matrícula: 2024020035
+- Pedro Rhuan de Oliveira Sales. Matrícula: 2024010311
 
 ## 3. Objetivo geral
 
@@ -40,7 +40,7 @@ Desenvolver uma aplicação web para gerenciamento de estabelecimentos sujeitos 
 - **Express:** framework utilizado para desenvolver a API REST.
 - **Mongoose:** biblioteca responsável pela modelagem e comunicação com o MongoDB.
 - **MongoDB Atlas:** serviço de banco de dados MongoDB em nuvem.
-- **bcrypt:** criptografia por hash das senhas dos usuários.
+- **bcrypt:** geração de hash das senhas dos usuários.
 - **jsonwebtoken:** geração e validação de tokens JWT.
 - **dotenv:** carregamento de variáveis de ambiente.
 - **cors:** configuração de acesso entre frontend e backend.
@@ -118,6 +118,8 @@ gestao-vigilancia-web/
 │   │   │
 │   │   └── server.js
 │   │
+│   ├── .env.example
+│   ├── package-lock.json
 │   └── package.json
 │
 ├── frontend/
@@ -132,9 +134,12 @@ gestao-vigilancia-web/
 │   │   │   └── Estabelecimentos.jsx
 │   │   │
 │   │   ├── context/
-│   │   │   └── AuthContext.jsx
+│   │   │   ├── AuthContext.jsx
+│   │   │   ├── AuthContextBase.js
+│   │   │   └── useAuth.js
 │   │   │
 │   │   ├── pages/
+│   │   │   ├── Cadastro.jsx
 │   │   │   └── Login.jsx
 │   │   │
 │   │   ├── routes/
@@ -290,7 +295,7 @@ A senha é transformada em hash utilizando bcrypt, com fator de custo 10.
 
 A resposta de cadastro bem-sucedido não inclui a senha.
 
-O cadastro de usuários está disponível por endpoint da API. Não foi identificada uma tela específica de cadastro de usuários no frontend analisado.
+O cadastro está disponível na tela `/cadastro`, acessível pela tela de login. A interface solicita nome, email, senha e confirmação de senha. Após o cadastro, o usuário pode acessar a tela de login.
 
 ### 9.2. Login
 
@@ -322,9 +327,7 @@ Usuários sem autenticação são redirecionados para a página `/login`.
 
 A página de estabelecimentos é protegida no frontend.
 
-No backend, as operações de criação, atualização e exclusão de estabelecimentos e endereços exigem autenticação.
-
-As rotas de consulta e listagem desses recursos não possuem middleware de autenticação na implementação atual.
+No backend, todas as operações de criação, consulta, listagem, atualização e exclusão de estabelecimentos e endereços exigem autenticação JWT.
 
 ### 9.5. Cadastro de estabelecimentos
 
@@ -465,8 +468,8 @@ A consulta de perfil exige um token válido.
 | Método | Endpoint | Descrição | JWT obrigatório |
 |---|---|---|---|
 | POST | `/api/estabelecimentos` | Cadastrar estabelecimento | Sim |
-| GET | `/api/estabelecimentos` | Listar estabelecimentos | Não |
-| GET | `/api/estabelecimentos/:id` | Buscar estabelecimento por ID | Não |
+| GET | `/api/estabelecimentos` | Listar estabelecimentos | Sim |
+| GET | `/api/estabelecimentos/:id` | Buscar estabelecimento por ID | Sim |
 | PUT | `/api/estabelecimentos/:id` | Atualizar estabelecimento | Sim |
 | DELETE | `/api/estabelecimentos/:id` | Excluir estabelecimento | Sim |
 
@@ -494,8 +497,8 @@ Para consultar, atualizar ou excluir um estabelecimento específico, o parâmetr
 | Método | Endpoint | Descrição | JWT obrigatório |
 |---|---|---|---|
 | POST | `/api/enderecos` | Cadastrar endereço | Sim |
-| GET | `/api/enderecos` | Listar endereços | Não |
-| GET | `/api/enderecos/:id` | Buscar endereço por ID | Não |
+| GET | `/api/enderecos` | Listar endereços | Sim |
+| GET | `/api/enderecos/:id` | Buscar endereço por ID | Sim |
 | PUT | `/api/enderecos/:id` | Atualizar endereço | Sim |
 | DELETE | `/api/enderecos/:id` | Excluir endereço | Sim |
 
@@ -549,6 +552,8 @@ A aplicação utiliza os seguintes códigos de resposta:
 | 201 | Recurso criado | Cadastro de usuário, estabelecimento ou endereço |
 | 400 | Requisição inválida | Campos obrigatórios ausentes ou identificadores inválidos |
 | 401 | Não autorizado | Credenciais inválidas ou falha de autenticação |
+| 403 | Proibido | Origem não autorizada pelo CORS |
+| 413 | Conteúdo muito grande | JSON acima do limite configurado |
 | 404 | Não encontrado | Estabelecimento ou endereço inexistente |
 | 409 | Conflito | Tentativa de excluir estabelecimento com endereços vinculados |
 | 500 | Erro interno | Falhas internas no processamento da requisição |
@@ -579,7 +584,16 @@ O token possui validade de 1 dia.
 
 A aplicação utiliza `JWT_SECRET` como variável de ambiente para assinatura do token.
 
-O projeto representa uma implementação acadêmica. Para utilização em produção, seriam necessárias avaliações adicionais de segurança, controle de acesso, configuração de CORS, proteção de credenciais e implantação.
+Medidas adicionais implementadas:
+
+- CORS com lista de origens permitidas configurável.
+- JWT com algoritmo HS256 explicitamente permitido e validade verificada.
+- Validação de tipos, identificadores e campos permitidos nos controladores, reduzindo o risco de injeção NoSQL.
+- Limite de 100 KB para requisições JSON e tratamento de erros sem exposição de detalhes internos.
+- Cabeçalhos `X-Content-Type-Options: nosniff` e `X-Frame-Options: DENY`.
+- Renderização de valores textuais pelo React, sem interpretação como HTML nos componentes revisados, reduzindo o risco de XSS.
+
+O projeto é acadêmico, não destinado à produção. O cadastro é aberto, os usuários autenticados compartilham os registros e o JWT é armazenado no localStorage. Não há revogação de tokens nem controle por perfil. CORS não substitui autenticação. As medidas descritas não garantem proteção integral contra ataques.
 
 ## 13. Regras de negócio e validações
 
@@ -596,8 +610,12 @@ As principais regras identificadas no código são:
 9. O estabelecimento relacionado ao endereço deve existir.
 10. A atualização utiliza validações definidas nos modelos Mongoose.
 11. A exclusão de estabelecimento é bloqueada quando existem endereços vinculados.
-12. As operações de criação, edição e exclusão exigem autenticação nas rotas correspondentes.
+12. Todas as operações CRUD exigem autenticação nas rotas correspondentes.
 13. A interface solicita confirmação antes de realizar exclusões.
+14. O cadastro exige email válido, nome de 2 a 120 caracteres e senha de pelo menos 8 caracteres e no máximo 72 bytes.
+15. Os controladores rejeitam campos desconhecidos e tipos incompatíveis; os modelos impõem limites de tamanho.
+16. O CEP, quando preenchido, aceita oito dígitos com ou sem hífen. O tipo de documento aceita CPF, CNPJ ou vazio. Não há validação de dígitos verificadores de CPF/CNPJ.
+17. As atualizações utilizam `returnDocument: "after"` e `runValidators: true`.
 
 ## 14. Organização do frontend
 
@@ -608,6 +626,7 @@ Define as rotas principais da aplicação.
 Rotas disponíveis:
 
 - `/login`: tela de autenticação.
+- `/cadastro`: tela de cadastro de usuários.
 - `/estabelecimentos`: tela administrativa protegida.
 
 Rotas não reconhecidas são redirecionadas para `/estabelecimentos`, onde a proteção de autenticação é aplicada.
@@ -629,7 +648,9 @@ Possui campos de email e senha, botão Entrar, mensagens de erro e indicador de 
 
 Após autenticação bem-sucedida, o usuário é direcionado para a página de estabelecimentos.
 
-### 14.4. AuthContext.jsx
+### 14.4. Contexto de autenticação
+
+`AuthContextBase.js` define o contexto React; `useAuth.js` disponibiliza o hook de acesso; `AuthContext.jsx` exporta o provedor de autenticação.
 
 Gerencia o estado de autenticação.
 
@@ -684,152 +705,104 @@ Permite:
 - Confirmar exclusões.
 - Apresentar mensagens de sucesso e erro.
 
-O componente é exibido dentro da tela de estabelecimentos, não sendo necessária uma rota independente na implementação atual.
+O componente é exibido dentro da tela de estabelecimentos, não sendo necessária uma rota independente na implementação atual. As três telas com rotas próprias são login, cadastro e estabelecimentos.
 
-As requisições desse componente utilizam Axios diretamente, com envio manual do token nas operações protegidas.
+As requisições desse componente utilizam o serviço centralizado `api.js`, com envio automático do token JWT.
 
 ## 15. Requisitos para execução
 
-Para executar o sistema localmente, é necessário possuir:
+- Node.js 24 LTS recomendado, com npm.
+- Git e navegador atualizado.
+- MongoDB Atlas próprio ou uma instância local do MongoDB.
+- Para Atlas: internet, usuário de banco com permissões adequadas e IP autorizado na configuração de acesso à rede.
 
-- Node.js instalado.
-- npm disponível.
-- Git, caso o projeto seja obtido pelo repositório.
-- Acesso à internet para conexão com o MongoDB Atlas.
-- Credenciais de conexão válidas.
-- Um navegador web atualizado.
-
-O computador deve conseguir acessar o cluster MongoDB configurado para o projeto.
-
-O endereço IP utilizado também deve estar autorizado nas configurações de acesso à rede do MongoDB Atlas.
+O ambiente validado durante o desenvolvimento utilizou MongoDB Atlas. A alternativa local é prevista pela configuração da URI, mas ainda não foi validada em instalação limpa. Docker não é necessário para o procedimento abaixo.
 
 ## 16. Instalação e inicialização do sistema
 
-### 16.1. Obter o projeto
-
-O repositório está disponível em:
-
-https://github.com/ir296545-afk/gestao-vigilancia-web
-
-Para clonar:
+### 16.1. Clonar o repositório
 
 ```bash
 git clone https://github.com/ir296545-afk/gestao-vigilancia-web.git
-```
-
-Acesse a pasta:
-
-```bash
 cd gestao-vigilancia-web
 ```
 
-### 16.2. Instalar dependências do backend
+### 16.2. Instalar dependências
 
-No terminal:
+Na raiz do projeto:
 
 ```bash
-cd backend
-npm install
+npm ci --prefix backend
+npm ci --prefix frontend
 ```
 
-### 16.3. Configurar variáveis de ambiente
+No PowerShell, se houver restrição à execução de scripts npm, utilize `npm.cmd` no lugar de `npm`.
 
-O backend utiliza um arquivo `.env`, que deve ser configurado localmente.
+### 16.3. Configurar o banco e as variáveis de ambiente
 
-Exemplo de variáveis necessárias:
+No PowerShell, na raiz do projeto:
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+```
+
+Em Linux ou macOS, utilize `cp backend/.env.example backend/.env`.
+
+Edite `backend/.env` com suas próprias configurações:
 
 ```env
 PORT=3000
-MONGODB_URI=STRING_DE_CONEXAO_DO_MONGODB
-JWT_SECRET=SEGREDO_SEGURO_PARA_ASSINATURA_JWT
+MONGODB_URI=SUA_STRING_DE_CONEXAO_MONGODB
+JWT_SECRET=SEU_SEGREDO_JWT
+CORS_ORIGIN=http://localhost:5173,http://127.0.0.1:5173
 ```
 
-Os valores apresentados são apenas exemplos e devem ser substituídos por configurações válidas.
+Para MongoDB Atlas, crie um cluster, um usuário de banco e autorize o IP do computador. Em Connect > Drivers, obtenha a URI e substitua os marcadores pelas credenciais próprias. Senhas com caracteres reservados devem ser codificadas para uso na URI.
 
-**Não publique senhas, tokens, strings de conexão com credenciais ou o arquivo `.env` no GitHub.**
+Para MongoDB local já instalado e em execução, a URI pode ser `mongodb://127.0.0.1:27017/gestao_vigilancia`. O código utiliza o banco `gestao_vigilancia`.
+
+Gere um segredo JWT próprio com:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Copie o resultado para `JWT_SECRET` no arquivo local. Não publique esse valor, credenciais ou o arquivo `.env`. O `.env.example` contém apenas exemplos e deve permanecer versionado.
 
 ### 16.4. Iniciar o backend
 
-Dentro da pasta `backend`, execute:
+Na raiz do projeto:
 
 ```bash
-npm start
+npm start --prefix backend
 ```
 
-O comando executa:
-
-```bash
-node src/server.js
-```
-
-Quando a conexão estiver funcionando, o terminal deverá apresentar mensagens semelhantes a:
+Resultado esperado:
 
 ```text
 MongoDB conectado com sucesso
 Servidor rodando na porta 3000
 ```
 
-A API estará disponível em:
+A API estará disponível em http://localhost:3000/.
 
-http://localhost:3000
+### 16.5. Iniciar o frontend
 
-### 16.5. Instalar dependências do frontend
-
-Abra um segundo terminal.
-
-Na pasta `frontend`, execute:
+Em outro terminal, na raiz do projeto:
 
 ```bash
-npm install
+npm run dev --prefix frontend -- --port 5173 --strictPort
 ```
 
-### 16.6. Iniciar o frontend
+Acesse http://localhost:5173/. Mantenha ambos os servidores ativos. O Axios está configurado para a porta 3000; mantenha as portas indicadas ou ajuste a configuração da API e do CORS de forma correspondente.
 
-Execute:
+### 16.6. Primeiro acesso
 
-```bash
-npm run dev
-```
+Na tela de login, acesse o cadastro de usuários. Informe nome, email próprio de teste, senha com pelo menos oito caracteres e confirmação. Após o cadastro, retorne ao login e entre com as credenciais criadas. Não é necessário utilizar contas dos desenvolvedores. Utilize apenas dados fictícios nas operações cadastrais.
 
-O Vite disponibilizará um endereço local, normalmente:
+### 16.7. Encerrar a execução
 
-http://localhost:5173
-
-O frontend deve ser executado enquanto o backend estiver ativo.
-
-### 16.7. Acessar o sistema
-
-Abra o navegador e acesse:
-
-http://localhost:5173
-
-O usuário será direcionado à tela de login.
-
-Informe as credenciais de um usuário cadastrado.
-
-Após autenticação, a aplicação apresenta a área de gerenciamento de estabelecimentos.
-
-### 16.8. Inicialização no computador utilizado no desenvolvimento
-
-No PowerShell, para iniciar o backend:
-
-```powershell
-cd C:\Projetos\gestao-vigilancia-web\backend
-npm start
-```
-
-Em outro terminal, para iniciar o frontend:
-
-```powershell
-cd C:\Projetos\gestao-vigilancia-web\frontend
-npm run dev
-```
-
-Mantenha os dois terminais abertos durante a utilização do sistema.
-
-### 16.9. Encerrar a execução
-
-Para encerrar os servidores locais, utilize `Ctrl+C` nos terminais em que estão sendo executados.
+Pressione `Ctrl+C` em cada terminal dos servidores.
 
 ## 17. Comandos disponíveis
 
@@ -837,7 +810,8 @@ Para encerrar os servidores locais, utilize `Ctrl+C` nos terminais em que estão
 
 | Comando | Finalidade |
 |---|---|
-| `npm install` | Instalar dependências |
+| `npm ci` | Instalar dependências conforme o arquivo de lock |
+| `npm install` | Instalar ou atualizar dependências |
 | `npm start` | Iniciar a API |
 
 O script `npm test` ainda não possui uma suíte de testes automatizados configurada.
@@ -846,7 +820,8 @@ O script `npm test` ainda não possui uma suíte de testes automatizados configu
 
 | Comando | Finalidade |
 |---|---|
-| `npm install` | Instalar dependências |
+| `npm ci` | Instalar dependências conforme o arquivo de lock |
+| `npm install` | Instalar ou atualizar dependências |
 | `npm run dev` | Iniciar o servidor de desenvolvimento |
 | `npm run build` | Gerar a versão compilada |
 | `npm run lint` | Executar a análise estática configurada |
@@ -872,7 +847,20 @@ As verificações relatadas e realizadas no projeto incluem:
 - Verificação da proteção de acesso sem autenticação.
 - Verificação da integração entre frontend e backend.
 
-Também foi verificada no código a regra de bloqueio da exclusão de estabelecimentos com endereços vinculados.
+A regra de bloqueio da exclusão de estabelecimentos com endereços vinculados também foi testada pela interface.
+
+Na revisão de 28/11/2026, foram aprovados testes manuais de cadastro, login, CRUD, logout, redirecionamento de rota protegida, rejeição de consultas sem token e com token inválido (401), CORS permitido (200) e não permitido (403), rejeição de email inválido, senha curta e objetos com operadores NoSQL no login. No teste de XSS, o texto contendo uma tag script foi exibido literalmente na tabela, sem execução observada. O registro de teste foi removido.
+
+| Verificação final | Resultado observado |
+|---|---|
+| `npm audit --prefix frontend` após correção | 0 vulnerabilidades detectadas |
+| `npm audit --prefix backend` após correção | 0 vulnerabilidades detectadas |
+| `npm run lint --prefix frontend` | 0 erros e avisos |
+| `npm run build --prefix frontend` | Compilação concluída |
+| Retestes de login e CRUD | Aprovados |
+| Avisos de depreciação do Mongoose | Não observados após a correção e os retestes |
+
+Os resultados são referentes ao ambiente e às dependências avaliados naquela data; não constituem certificação de segurança. A instalação a partir de um clone limpo local foi validada em 28/11/2026, com instalação das dependências via npm ci, configuração das variáveis de ambiente, inicialização do back-end e do front-end, cadastro de usuário, autenticação, consulta, cadastro e exclusão de estabelecimentos, além de cadastro, consulta, edição e exclusão de endereços. Nenhuma vulnerabilidade foi detectada pelo npm durante a instalação. Os testes utilizaram o MongoDB Atlas existente, sem validação de um banco de dados independente.
 
 ### 18.1. Verificação da API
 
@@ -929,6 +917,7 @@ Atividades desenvolvidas:
 - Integração entre estabelecimentos e endereços.
 - Realização de testes funcionais.
 - Revisão e organização da documentação.
+- Revisão final das validações, proteção das rotas, tela de cadastro, dependências e retestes de integração.
 
 ### Pedro Rhuan de Oliveira Sales
 
@@ -961,14 +950,13 @@ Comandos úteis:
 
 ```bash
 git status
-git add .
-git commit -m "Descricao da alteracao"
-git push origin main
+git diff
+git log --oneline
 ```
 
 O comando `git status` permite verificar as alterações locais e a situação da branch.
 
-O comando `git push origin main` envia os commits locais da branch principal ao repositório remoto, quando o usuário possui permissão.
+As alterações devem ser revisadas antes do commit e integradas por meio de Pull Request quando desenvolvidas em branches de funcionalidades.
 
 ## 21. Limitações e possibilidades de evolução
 
@@ -986,7 +974,7 @@ Entre as possibilidades de evolução estão:
 - Implementar paginação de registros.
 - Criar testes automatizados.
 - Melhorar a configuração de implantação e segurança.
-- Padronizar a comunicação HTTP de todos os componentes pelo serviço centralizado da API.
+- Implementar limitação de tentativas de login, revogação de tokens e controles de acesso por perfil.
 
 Essas funcionalidades são possibilidades futuras e não fazem parte das entregas confirmadas na implementação atual.
 

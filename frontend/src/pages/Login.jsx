@@ -1,7 +1,6 @@
-
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -48,24 +47,28 @@ function Login() {
         <form onSubmit={handleLogin}>
           <div className="campo">
             <label htmlFor="email">Email</label>
+
             <input
               id="email"
               type="email"
               placeholder="Digite seu email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
               required
             />
           </div>
 
           <div className="campo">
             <label htmlFor="senha">Senha</label>
+
             <input
               id="senha"
               type="password"
               placeholder="Digite sua senha"
               value={senha}
               onChange={(e) => setSenha(e.target.value)}
+              autoComplete="current-password"
               required
             />
           </div>
@@ -80,6 +83,11 @@ function Login() {
             {mensagem}
           </p>
         )}
+
+        <p className="link-autenticacao">
+          Ainda não possui uma conta?{" "}
+          <Link to="/cadastro">Criar conta</Link>
+        </p>
       </div>
     </div>
   );

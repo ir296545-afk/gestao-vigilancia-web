@@ -1,4 +1,3 @@
-
 const express = require("express");
 const autenticar = require("../middlewares/authMiddleware");
 
@@ -16,10 +15,10 @@ const router = express.Router();
 router.post("/", autenticar, criarEndereco);
 
 // READ - Listar endereços
-router.get("/", listarEnderecos);
+router.get("/", autenticar, listarEnderecos);
 
 // READ - Buscar endereço pelo ID
-router.get("/:id", buscarEnderecoPorId);
+router.get("/:id", autenticar, buscarEnderecoPorId);
 
 // UPDATE - Atualizar endereço
 router.put("/:id", autenticar, atualizarEndereco);
