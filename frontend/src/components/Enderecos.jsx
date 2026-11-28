@@ -1,8 +1,7 @@
+﻿import { useEffect, useState } from "react";
+import api from "../services/api";
 
-import { useEffect, useState } from "react";
-import axios from "axios";
-
-const API_URL = "http://localhost:3000/api/enderecos";
+const API_URL = "/api/enderecos";
 
 const formularioInicial = {
   logradouro: "",
@@ -34,7 +33,7 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
       setEditandoId(null);
 
       try {
-        const resposta = await axios.get(API_URL, {
+        const resposta = await api.get(API_URL, {
           params: { estabelecimento: estabelecimentoId },
         });
 
@@ -70,30 +69,12 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
     }));
   };
 
-  const obterConfiguracao = () => {
-    const token = localStorage.getItem("token");
-
-    if (!token) {
-      setErro("Sessão não encontrada. Faça login novamente.");
-      return null;
-    }
-
-    return {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    };
-  };
-
+  // CADASTRAR OU ATUALIZAR ENDEREÇO
   const handleSalvar = async (evento) => {
     evento.preventDefault();
 
     setErro("");
     setMensagem("");
-
-    const configuracao = obterConfiguracao();
-    if (!configuracao) return;
-
     setSalvando(true);
 
     try {
@@ -103,10 +84,9 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
       };
 
       if (editandoId) {
-        const resposta = await axios.put(
+        const resposta = await api.put(
           `${API_URL}/${editandoId}`,
-          dados,
-          configuracao
+          dados
         );
 
         setEnderecos((anteriores) =>
@@ -119,10 +99,9 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
 
         setMensagem("Endereço atualizado com sucesso!");
       } else {
-        const resposta = await axios.post(
+        const resposta = await api.post(
           API_URL,
-          dados,
-          configuracao
+          dados
         );
 
         setEnderecos((anteriores) => [
@@ -145,6 +124,7 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
     }
   };
 
+  // CARREGAR DADOS PARA EDIÇÃO
   const handleEditar = (endereco) => {
     const dados = {};
 
@@ -158,6 +138,7 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
     setErro("");
   };
 
+  // CANCELAR EDIÇÃO
   const handleCancelar = () => {
     setFormulario({ ...formularioInicial });
     setEditandoId(null);
@@ -165,6 +146,7 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
     setErro("");
   };
 
+  // EXCLUIR ENDEREÇO
   const handleExcluir = async (endereco) => {
     const confirmado = window.confirm(
       `Deseja realmente excluir o endereço "${endereco.logradouro}"?`
@@ -174,16 +156,11 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
 
     setErro("");
     setMensagem("");
-
-    const configuracao = obterConfiguracao();
-    if (!configuracao) return;
-
     setExcluindoId(endereco._id);
 
     try {
-      await axios.delete(
-        `${API_URL}/${endereco._id}`,
-        configuracao
+      await api.delete(
+        `${API_URL}/${endereco._id}`
       );
 
       setEnderecos((anteriores) =>
@@ -216,7 +193,14 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
   ];
 
   return (
-    <section style={{ marginTop: "20px", padding: "15px", border: "1px solid #ccc", borderRadius: "8px" }}>
+    <section
+      style={{
+        marginTop: "20px",
+        padding: "15px",
+        border: "1px solid #ccc",
+        borderRadius: "8px",
+      }}
+    >
       <h3>Endereços de {nomeEstabelecimento}</h3>
 
       <h4>
@@ -227,7 +211,8 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
         {campos.map((campo) => (
           <div className="campo" key={campo.nome}>
             <label htmlFor={`endereco-${campo.nome}`}>
-              {campo.titulo}{campo.obrigatorio ? " *" : ""}
+              {campo.titulo}
+              {campo.obrigatorio ? " *" : ""}
             </label>
 
             <input
@@ -254,7 +239,10 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
           <button
             type="button"
             onClick={handleCancelar}
-            style={{ marginTop: "10px", backgroundColor: "#6b7280" }}
+            style={{
+              marginTop: "10px",
+              backgroundColor: "#6b7280",
+            }}
           >
             Cancelar edição
           </button>
@@ -266,7 +254,9 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
       )}
 
       {erro && (
-        <p style={{ color: "red" }}>{erro}</p>
+        <p role="alert" style={{ color: "red" }}>
+          {erro}
+        </p>
       )}
 
       <h4>Endereços cadastrados</h4>
@@ -280,7 +270,10 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
           <table
             border="1"
             cellPadding="10"
-            style={{ width: "100%", borderCollapse: "collapse" }}
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+            }}
           >
             <thead>
               <tr>
@@ -301,6 +294,7 @@ function Enderecos({ estabelecimentoId, nomeEstabelecimento }) {
                   <td>{endereco.bairro}</td>
                   <td>{endereco.localidade}</td>
                   <td>{endereco.cep}</td>
+
                   <td>
                     <button
                       type="button"

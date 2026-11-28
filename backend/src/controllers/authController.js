@@ -2,17 +2,64 @@ const Usuario = require("../models/Usuario");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 
+// Validar formato do email
+const emailValido = (email) => {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+};
+
+// CADASTRAR USUÁRIO
 const cadastrar = async (req, res) => {
   try {
-    const { nome, email, senha } = req.body;
+    const { nome, email, senha } = req.body || {};
 
-    if (!nome || !email || !senha) {
+    // Validar os tipos dos dados recebidos
+    if (
+      typeof nome !== "string" ||
+      typeof email !== "string" ||
+      typeof senha !== "string"
+    ) {
       return res.status(400).json({
-        mensagem: "Nome, email e senha são obrigatórios",
+        mensagem: "Nome, email e senha são obrigatórios e devem ser textos",
       });
     }
 
-    const usuarioExistente = await Usuario.findOne({ email });
+    const nomeNormalizado = nome.trim();
+    const emailNormalizado = email.trim().toLowerCase();
+
+    // Validar nome
+    if (
+      nomeNormalizado.length < 2 ||
+      nomeNormalizado.length > 120
+    ) {
+      return res.status(400).json({
+        mensagem: "O nome deve possuir entre 2 e 120 caracteres",
+      });
+    }
+
+    // Validar email
+    if (
+      emailNormalizado.length > 254 ||
+      !emailValido(emailNormalizado)
+    ) {
+      return res.status(400).json({
+        mensagem: "Informe um email válido",
+      });
+    }
+
+    // Validar senha
+    if (
+      senha.length < 8 ||
+      Buffer.byteLength(senha, "utf8") > 72
+    ) {
+      return res.status(400).json({
+        mensagem: "A senha deve possuir pelo menos 8 caracteres e no máximo 72 bytes",
+      });
+    }
+
+    // Verificar se o email já está cadastrado
+    const usuarioExistente = await Usuario.findOne({
+      email: emailNormalizado,
+    });
 
     if (usuarioExistente) {
       return res.status(400).json({
@@ -20,11 +67,13 @@ const cadastrar = async (req, res) => {
       });
     }
 
+    // Criptografar a senha
     const senhaCriptografada = await bcrypt.hash(senha, 10);
 
+    // Criar usuário
     const usuario = await Usuario.create({
-      nome,
-      email,
+      nome: nomeNormalizado,
+      email: emailNormalizado,
       senha: senhaCriptografada,
     });
 
@@ -37,24 +86,54 @@ const cadastrar = async (req, res) => {
       },
     });
   } catch (error) {
+    // Tratar duplicidade de email no banco de dados
+    if (error.code === 11000) {
+      return res.status(400).json({
+        mensagem: "Este email já está cadastrado",
+      });
+    }
+
+    console.error("Erro ao cadastrar usuário:", error.name);
+
     return res.status(500).json({
       mensagem: "Erro ao cadastrar usuário",
-      erro: error.message,
     });
   }
 };
 
+// REALIZAR LOGIN
 const login = async (req, res) => {
   try {
-    const { email, senha } = req.body;
+    const { email, senha } = req.body || {};
 
-    if (!email || !senha) {
+    // Validar os tipos dos dados recebidos
+    if (
+      typeof email !== "string" ||
+      typeof senha !== "string"
+    ) {
       return res.status(400).json({
-        mensagem: "Email e senha são obrigatórios",
+        mensagem: "Email e senha são obrigatórios e devem ser textos",
       });
     }
 
-    const usuario = await Usuario.findOne({ email });
+    const emailNormalizado = email.trim().toLowerCase();
+
+    // Validar email e senha
+    if (
+      !emailValido(emailNormalizado) ||
+      emailNormalizado.length > 254 ||
+      !senha ||
+      Buffer.byteLength(senha, "utf8") > 72
+    ) {
+      return res.status(400).json({
+        mensagem: "Informe um email e uma senha válidos",
+      });
+    }
+
+    // Buscar usuário
+    const usuario = await Usuario.findOne({
+      email: emailNormalizado,
+    });
 
     if (!usuario) {
       return res.status(401).json({
@@ -62,7 +141,11 @@ const login = async (req, res) => {
       });
     }
 
-    const senhaValida = await bcrypt.compare(senha, usuario.senha);
+    // Verificar senha
+    const senhaValida = await bcrypt.compare(
+      senha,
+      usuario.senha
+    );
 
     if (!senhaValida) {
       return res.status(401).json({
@@ -70,6 +153,7 @@ const login = async (req, res) => {
       });
     }
 
+    // Gerar token JWT
     const token = jwt.sign(
       {
         id: usuario._id,
@@ -77,6 +161,7 @@ const login = async (req, res) => {
       },
       process.env.JWT_SECRET,
       {
+        algorithm: "HS256",
         expiresIn: "1d",
       }
     );
@@ -91,9 +176,10 @@ const login = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error("Erro ao realizar login:", error.name);
+
     return res.status(500).json({
       mensagem: "Erro ao realizar login",
-      erro: error.message,
     });
   }
 };

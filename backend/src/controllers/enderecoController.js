@@ -1,20 +1,107 @@
-
 const mongoose = require("mongoose");
 const Endereco = require("../models/Endereco");
 const Estabelecimento = require("../models/Estabelecimento");
 
+// Campos permitidos no cadastro e na atualização
+const camposPermitidos = [
+  "estabelecimento",
+  "logradouro",
+  "numero",
+  "complemento",
+  "bairro",
+  "localidade",
+  "cep",
+];
+
+// Validar e preparar os dados recebidos
+const validarDados = (body, cadastro = false) => {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return {
+      erro: "Dados do endereço inválidos",
+    };
+  }
+
+  const dados = {};
+
+  for (const campo of Object.keys(body)) {
+    // Impedir campos não autorizados e operadores NoSQL
+    if (!camposPermitidos.includes(campo)) {
+      return {
+        erro: "O endereço contém campos não permitidos",
+      };
+    }
+
+    const valor = body[campo];
+
+    // Validar o tipo dos dados recebidos
+    if (typeof valor !== "string") {
+      return {
+        erro: `O campo ${campo} deve ser um texto`,
+      };
+    }
+
+    dados[campo] = valor.trim();
+  }
+
+  // Validar estabelecimento obrigatório no cadastro
+  if (cadastro && !dados.estabelecimento) {
+    return {
+      erro: "O estabelecimento é obrigatório",
+    };
+  }
+
+  // Validar ID do estabelecimento
+  if (
+    Object.hasOwn(dados, "estabelecimento") &&
+    !mongoose.isObjectIdOrHexString(dados.estabelecimento)
+  ) {
+    return {
+      erro: "ID do estabelecimento inválido",
+    };
+  }
+
+  // Validar logradouro obrigatório no cadastro
+  if (cadastro && !dados.logradouro) {
+    return {
+      erro: "O logradouro é obrigatório",
+    };
+  }
+
+  // Impedir atualização com logradouro vazio
+  if (
+    Object.hasOwn(dados, "logradouro") &&
+    !dados.logradouro
+  ) {
+    return {
+      erro: "O logradouro não pode ficar vazio",
+    };
+  }
+
+  // Impedir atualização sem dados
+  if (Object.keys(dados).length === 0) {
+    return {
+      erro: "Nenhum dado foi informado",
+    };
+  }
+
+  return { dados };
+};
+
 // CREATE - Cadastrar endereço
 const criarEndereco = async (req, res) => {
   try {
-    const { estabelecimento, logradouro } = req.body;
+    const resultado = validarDados(req.body, true);
 
-    if (!mongoose.isValidObjectId(estabelecimento)) {
+    if (resultado.erro) {
       return res.status(400).json({
-        mensagem: "ID do estabelecimento inválido",
+        mensagem: resultado.erro,
       });
     }
 
-    const existe = await Estabelecimento.findById(estabelecimento);
+    // Verificar se o estabelecimento existe
+    const existe = await Estabelecimento.exists({
+      _id: resultado.dados.estabelecimento,
+    });
 
     if (!existe) {
       return res.status(404).json({
@@ -22,19 +109,25 @@ const criarEndereco = async (req, res) => {
       });
     }
 
-    if (!logradouro || !logradouro.trim()) {
-      return res.status(400).json({
-        mensagem: "O logradouro é obrigatório",
-      });
-    }
-
-    const endereco = await Endereco.create(req.body);
+    const endereco = await Endereco.create(
+      resultado.dados
+    );
 
     return res.status(201).json(endereco);
   } catch (erro) {
-    return res.status(400).json({
+    if (
+      erro.name === "ValidationError" ||
+      erro.name === "CastError"
+    ) {
+      return res.status(400).json({
+        mensagem: "Dados do endereço inválidos",
+      });
+    }
+
+    console.error("Erro ao cadastrar endereço:", erro.name);
+
+    return res.status(500).json({
       mensagem: "Erro ao cadastrar endereço",
-      erro: erro.message,
     });
   }
 };
@@ -44,14 +137,19 @@ const listarEnderecos = async (req, res) => {
   try {
     const filtro = {};
 
-    if (req.query.estabelecimento) {
-      if (!mongoose.isValidObjectId(req.query.estabelecimento)) {
+    if (req.query.estabelecimento !== undefined) {
+      const estabelecimento = req.query.estabelecimento;
+
+      if (
+        typeof estabelecimento !== "string" ||
+        !mongoose.isObjectIdOrHexString(estabelecimento)
+      ) {
         return res.status(400).json({
           mensagem: "ID do estabelecimento inválido",
         });
       }
 
-      filtro.estabelecimento = req.query.estabelecimento;
+      filtro.estabelecimento = estabelecimento;
     }
 
     const enderecos = await Endereco.find(filtro).populate(
@@ -61,9 +159,10 @@ const listarEnderecos = async (req, res) => {
 
     return res.status(200).json(enderecos);
   } catch (erro) {
+    console.error("Erro ao listar endereços:", erro.name);
+
     return res.status(500).json({
       mensagem: "Erro ao listar endereços",
-      erro: erro.message,
     });
   }
 };
@@ -71,13 +170,15 @@ const listarEnderecos = async (req, res) => {
 // READ - Buscar endereço pelo ID
 const buscarEnderecoPorId = async (req, res) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) {
       return res.status(400).json({
         mensagem: "ID do endereço inválido",
       });
     }
 
-    const endereco = await Endereco.findById(req.params.id);
+    const endereco = await Endereco.findById(
+      req.params.id
+    );
 
     if (!endereco) {
       return res.status(404).json({
@@ -87,9 +188,10 @@ const buscarEnderecoPorId = async (req, res) => {
 
     return res.status(200).json(endereco);
   } catch (erro) {
-    return res.status(400).json({
+    console.error("Erro ao buscar endereço:", erro.name);
+
+    return res.status(500).json({
       mensagem: "Erro ao buscar endereço",
-      erro: erro.message,
     });
   }
 };
@@ -97,22 +199,25 @@ const buscarEnderecoPorId = async (req, res) => {
 // UPDATE - Atualizar endereço
 const atualizarEndereco = async (req, res) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) {
       return res.status(400).json({
         mensagem: "ID do endereço inválido",
       });
     }
 
-    if (req.body.estabelecimento !== undefined) {
-      if (!mongoose.isValidObjectId(req.body.estabelecimento)) {
-        return res.status(400).json({
-          mensagem: "ID do estabelecimento inválido",
-        });
-      }
+    const resultado = validarDados(req.body);
 
-      const existe = await Estabelecimento.findById(
-        req.body.estabelecimento
-      );
+    if (resultado.erro) {
+      return res.status(400).json({
+        mensagem: resultado.erro,
+      });
+    }
+
+    // Verificar estabelecimento caso seja alterado
+    if (Object.hasOwn(resultado.dados, "estabelecimento")) {
+      const existe = await Estabelecimento.exists({
+        _id: resultado.dados.estabelecimento,
+      });
 
       if (!existe) {
         return res.status(404).json({
@@ -123,9 +228,11 @@ const atualizarEndereco = async (req, res) => {
 
     const endereco = await Endereco.findByIdAndUpdate(
       req.params.id,
-      req.body,
       {
-        new: true,
+        $set: resultado.dados,
+      },
+      {
+        returnDocument: "after",
         runValidators: true,
       }
     );
@@ -138,9 +245,19 @@ const atualizarEndereco = async (req, res) => {
 
     return res.status(200).json(endereco);
   } catch (erro) {
-    return res.status(400).json({
+    if (
+      erro.name === "ValidationError" ||
+      erro.name === "CastError"
+    ) {
+      return res.status(400).json({
+        mensagem: "Dados do endereço inválidos",
+      });
+    }
+
+    console.error("Erro ao atualizar endereço:", erro.name);
+
+    return res.status(500).json({
       mensagem: "Erro ao atualizar endereço",
-      erro: erro.message,
     });
   }
 };
@@ -148,13 +265,15 @@ const atualizarEndereco = async (req, res) => {
 // DELETE - Excluir endereço
 const excluirEndereco = async (req, res) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) {
       return res.status(400).json({
         mensagem: "ID do endereço inválido",
       });
     }
 
-    const endereco = await Endereco.findByIdAndDelete(req.params.id);
+    const endereco = await Endereco.findByIdAndDelete(
+      req.params.id
+    );
 
     if (!endereco) {
       return res.status(404).json({
@@ -166,9 +285,10 @@ const excluirEndereco = async (req, res) => {
       mensagem: "Endereço excluído com sucesso",
     });
   } catch (erro) {
-    return res.status(400).json({
+    console.error("Erro ao excluir endereço:", erro.name);
+
+    return res.status(500).json({
       mensagem: "Erro ao excluir endereço",
-      erro: erro.message,
     });
   }
 };

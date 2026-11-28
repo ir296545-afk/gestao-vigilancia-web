@@ -12,8 +12,8 @@ const {
 const router = express.Router();
 
 router.post("/", autenticar, criarEstabelecimento);
-router.get("/", listarEstabelecimentos);
-router.get("/:id", buscarEstabelecimentoPorId);
+router.get("/", autenticar, listarEstabelecimentos);
+router.get("/:id", autenticar, buscarEstabelecimentoPorId);
 router.put("/:id", autenticar, atualizarEstabelecimento);
 router.delete("/:id", autenticar, excluirEstabelecimento);
 

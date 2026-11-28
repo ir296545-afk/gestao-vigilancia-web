@@ -1,18 +1,137 @@
-
 const mongoose = require("mongoose");
 const Estabelecimento = require("../models/Estabelecimento");
 const Endereco = require("../models/Endereco");
 
+// Campos permitidos no cadastro e na atualização
+const camposPermitidos = [
+    "data_atualizacao",
+    "categoria",
+    "nome_fantasia",
+    "atividade_principal",
+    "tipo_atividade",
+    "tipo_documento",
+    "documento",
+    "razao_social",
+    "cnae"
+];
+
+// Validar e preparar os dados recebidos
+const validarDados = (body, cadastro = false) => {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return {
+            erro: "Dados do estabelecimento inválidos"
+        };
+    }
+
+    const dados = {};
+
+    for (const campo of Object.keys(body)) {
+        // Impedir campos não autorizados e operadores NoSQL
+        if (!camposPermitidos.includes(campo)) {
+            return {
+                erro: "O cadastro contém campos não permitidos"
+            };
+        }
+
+        const valor = body[campo];
+
+        // Validar campo de data
+        if (campo === "data_atualizacao") {
+            if (valor === "" || valor === null) {
+                dados[campo] = null;
+                continue;
+            }
+
+            if (
+                typeof valor !== "string" ||
+                Number.isNaN(Date.parse(valor))
+            ) {
+                return {
+                    erro: "Data de atualização inválida"
+                };
+            }
+
+            dados[campo] = new Date(valor);
+            continue;
+        }
+
+        // Impedir objetos, arrays e outros tipos indevidos
+        if (typeof valor !== "string") {
+            return {
+                erro: `O campo ${campo} deve ser um texto`
+            };
+        }
+
+        dados[campo] = valor.trim();
+    }
+
+    // Validar nome fantasia no cadastro
+    if (cadastro && !dados.nome_fantasia) {
+        return {
+            erro: "O nome fantasia é obrigatório"
+        };
+    }
+
+    // Impedir atualização com nome fantasia vazio
+    if (
+        Object.hasOwn(dados, "nome_fantasia") &&
+        !dados.nome_fantasia
+    ) {
+        return {
+            erro: "O nome fantasia não pode ficar vazio"
+        };
+    }
+
+    // Validar tipo de documento
+    if (
+        Object.hasOwn(dados, "tipo_documento") &&
+        !["", "CPF", "CNPJ"].includes(dados.tipo_documento)
+    ) {
+        return {
+            erro: "O tipo de documento deve ser CPF ou CNPJ"
+        };
+    }
+
+    // Impedir atualização sem dados
+    if (Object.keys(dados).length === 0) {
+        return {
+            erro: "Nenhum dado foi informado"
+        };
+    }
+
+    return { dados };
+};
+
 // CREATE - Cadastrar um novo estabelecimento
 const criarEstabelecimento = async (req, res) => {
     try {
-        const estabelecimento = await Estabelecimento.create(req.body);
+        const resultado = validarDados(req.body, true);
+
+        if (resultado.erro) {
+            return res.status(400).json({
+                mensagem: resultado.erro
+            });
+        }
+
+        const estabelecimento = await Estabelecimento.create(
+            resultado.dados
+        );
 
         return res.status(201).json(estabelecimento);
     } catch (erro) {
-        return res.status(400).json({
-            mensagem: "Erro ao cadastrar estabelecimento",
-            erro: erro.message
+        if (
+            erro.name === "ValidationError" ||
+            erro.name === "CastError"
+        ) {
+            return res.status(400).json({
+                mensagem: "Dados do estabelecimento inválidos"
+            });
+        }
+
+        console.error("Erro ao cadastrar estabelecimento:", erro.name);
+
+        return res.status(500).json({
+            mensagem: "Erro ao cadastrar estabelecimento"
         });
     }
 };
@@ -24,9 +143,10 @@ const listarEstabelecimentos = async (req, res) => {
 
         return res.status(200).json(estabelecimentos);
     } catch (erro) {
+        console.error("Erro ao listar estabelecimentos:", erro.name);
+
         return res.status(500).json({
-            mensagem: "Erro ao listar estabelecimentos",
-            erro: erro.message
+            mensagem: "Erro ao listar estabelecimentos"
         });
     }
 };
@@ -34,13 +154,15 @@ const listarEstabelecimentos = async (req, res) => {
 // READ - Buscar um estabelecimento pelo ID
 const buscarEstabelecimentoPorId = async (req, res) => {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
             return res.status(400).json({
                 mensagem: "ID do estabelecimento inválido"
             });
         }
 
-        const estabelecimento = await Estabelecimento.findById(req.params.id);
+        const estabelecimento = await Estabelecimento.findById(
+            req.params.id
+        );
 
         if (!estabelecimento) {
             return res.status(404).json({
@@ -50,9 +172,10 @@ const buscarEstabelecimentoPorId = async (req, res) => {
 
         return res.status(200).json(estabelecimento);
     } catch (erro) {
+        console.error("Erro ao buscar estabelecimento:", erro.name);
+
         return res.status(500).json({
-            mensagem: "Erro ao buscar estabelecimento",
-            erro: erro.message
+            mensagem: "Erro ao buscar estabelecimento"
         });
     }
 };
@@ -60,17 +183,27 @@ const buscarEstabelecimentoPorId = async (req, res) => {
 // UPDATE - Atualizar um estabelecimento
 const atualizarEstabelecimento = async (req, res) => {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
             return res.status(400).json({
                 mensagem: "ID do estabelecimento inválido"
             });
         }
 
+        const resultado = validarDados(req.body);
+
+        if (resultado.erro) {
+            return res.status(400).json({
+                mensagem: resultado.erro
+            });
+        }
+
         const estabelecimento = await Estabelecimento.findByIdAndUpdate(
             req.params.id,
-            req.body,
             {
-                new: true,
+                $set: resultado.dados
+            },
+            {
+                returnDocument: "after",
                 runValidators: true
             }
         );
@@ -83,9 +216,19 @@ const atualizarEstabelecimento = async (req, res) => {
 
         return res.status(200).json(estabelecimento);
     } catch (erro) {
-        return res.status(400).json({
-            mensagem: "Erro ao atualizar estabelecimento",
-            erro: erro.message
+        if (
+            erro.name === "ValidationError" ||
+            erro.name === "CastError"
+        ) {
+            return res.status(400).json({
+                mensagem: "Dados do estabelecimento inválidos"
+            });
+        }
+
+        console.error("Erro ao atualizar estabelecimento:", erro.name);
+
+        return res.status(500).json({
+            mensagem: "Erro ao atualizar estabelecimento"
         });
     }
 };
@@ -93,13 +236,15 @@ const atualizarEstabelecimento = async (req, res) => {
 // DELETE - Excluir estabelecimento somente se não possuir endereços
 const excluirEstabelecimento = async (req, res) => {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
             return res.status(400).json({
                 mensagem: "ID do estabelecimento inválido"
             });
         }
 
-        const estabelecimento = await Estabelecimento.findById(req.params.id);
+        const estabelecimento = await Estabelecimento.findById(
+            req.params.id
+        );
 
         if (!estabelecimento) {
             return res.status(404).json({
@@ -125,9 +270,10 @@ const excluirEstabelecimento = async (req, res) => {
             mensagem: "Estabelecimento excluído com sucesso"
         });
     } catch (erro) {
+        console.error("Erro ao excluir estabelecimento:", erro.name);
+
         return res.status(500).json({
-            mensagem: "Erro ao excluir estabelecimento",
-            erro: erro.message
+            mensagem: "Erro ao excluir estabelecimento"
         });
     }
 };

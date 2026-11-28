@@ -9,12 +9,17 @@ body {
   background-color: #f2f5f7;
 }
 
+/* Container das telas de autenticação */
+
 .login-container {
   min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
+  padding: 20px;
 }
+
+/* Card de login e cadastro */
 
 .login-card {
   width: 100%;
@@ -36,6 +41,8 @@ body {
   margin-bottom: 30px;
   color: #333;
 }
+
+/* Campos dos formulários */
 
 .campo {
   margin-bottom: 20px;
@@ -61,6 +68,8 @@ body {
   border-color: #166534;
 }
 
+/* Botões */
+
 button {
   width: 100%;
   padding: 12px;
@@ -74,4 +83,88 @@ button {
 
 button:hover {
   background-color: #14532d;
+}
+
+.login-card button:disabled {
+  background-color: #86a88e;
+  cursor: not-allowed;
+}
+
+/* Mensagens de erro */
+
+.login-card .mensagem {
+  margin-top: 20px;
+  padding: 12px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: #b91c1c;
+  font-size: 14px;
+  text-align: center;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Mensagens de sucesso */
+
+.login-card .mensagem-sucesso {
+  margin-top: 20px;
+  padding: 12px;
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  color: #166534;
+  font-size: 14px;
+  text-align: center;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Links de navegação entre login e cadastro */
+
+.link-autenticacao {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: #555;
+  line-height: 1.5;
+}
+
+.link-autenticacao a {
+  color: #166534;
+  font-weight: bold;
+  text-decoration: underline;
+}
+
+.link-autenticacao a:hover {
+  color: #14532d;
+}
+
+/* Acessibilidade na navegação por teclado */
+
+.login-card a:focus-visible,
+.login-card button:focus-visible {
+  outline: 2px solid #166534;
+  outline-offset: 3px;
+}
+
+/* Responsividade para dispositivos móveis */
+
+@media (max-width: 480px) {
+  .login-container {
+    padding: 15px;
+  }
+
+  .login-card {
+    padding: 25px;
+  }
+
+  .login-card h1 {
+    font-size: 26px;
+  }
+
+  .login-card h2 {
+    font-size: 22px;
+    margin-bottom: 24px;
+  }
 }

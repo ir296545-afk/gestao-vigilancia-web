@@ -1,14 +1,10 @@
-
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useState,
 } from "react";
 import api from "../services/api";
-
-const AuthContext = createContext(null);
+import AuthContext from "./AuthContextBase";
 
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
@@ -99,14 +95,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const contexto = useContext(AuthContext);
-
-  if (!contexto) {
-    throw new Error("useAuth deve ser usado dentro de AuthProvider.");
-  }
-
-  return contexto;
 }
