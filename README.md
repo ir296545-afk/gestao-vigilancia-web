@@ -860,7 +860,7 @@ Na revisão de 28/11/2026, foram aprovados testes manuais de cadastro, login, CR
 | Retestes de login e CRUD | Aprovados |
 | Avisos de depreciação do Mongoose | Não observados após a correção e os retestes |
 
-Os resultados são referentes ao ambiente e às dependências avaliados naquela data; não constituem certificação de segurança. A instalação a partir de clone limpo ainda será verificada.
+Os resultados são referentes ao ambiente e às dependências avaliados naquela data; não constituem certificação de segurança. A instalação a partir de um clone limpo local foi validada em 28/11/2026, com instalação das dependências via npm ci, configuração das variáveis de ambiente, inicialização do back-end e do front-end, cadastro de usuário, autenticação, consulta, cadastro e exclusão de estabelecimentos, além de cadastro, consulta, edição e exclusão de endereços. Nenhuma vulnerabilidade foi detectada pelo npm durante a instalação. Os testes utilizaram o MongoDB Atlas existente, sem validação de um banco de dados independente.
 
 ### 18.1. Verificação da API
 
